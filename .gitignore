@@ -1,0 +1,9 @@
+.venv/
+upstream/
+__pycache__/
+*.pyc
+job/
+pal/
+finish/
+work/
+*.clip
