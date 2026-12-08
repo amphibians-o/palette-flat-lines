@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>palette-flat-lines — パレットで色を寄せて平坦化し、輪郭を引き直す</title>
+<meta name="description" content="アニメ調の設定資料を、基準パレットへ色を寄せて平坦化し、線をベクターで引き直して強くする小さなパイプライン。GPT画像のノイズ除去から合成まで。">
+<style>
+  :root{--bg:#0c0d10;--fg:#e9eaee;--dim:#9aa0ab;--line:#23262d;--accent:#c8a24a;--card:#14161a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 -apple-system,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic UI",sans-serif}
+  header{padding:64px 24px 32px;max-width:1080px;margin:0 auto}
+  h1{font-size:clamp(28px,5vw,44px);line-height:1.2;margin:0 0 12px;letter-spacing:.01em}
+  h1 small{display:block;font-size:14px;color:var(--dim);font-weight:400;letter-spacing:.08em;margin-bottom:10px}
+  .lede{color:var(--dim);max-width:64ch}
+  nav a{color:var(--accent);text-decoration:none;margin-right:18px;font-size:14px}
+  main{max-width:1080px;margin:0 auto;padding:0 24px 96px}
+  section{padding:36px 0;border-top:1px solid var(--line)}
+  h2{font-size:20px;margin:0 0 16px;letter-spacing:.02em}
+  h2 span{color:var(--dim);font-weight:400;font-size:13px;margin-left:10px;letter-spacing:.06em}
+  p{margin:0 0 14px}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0 4px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--dim);font-weight:500;white-space:nowrap}
+  td b{color:var(--accent);font-weight:600}
+  img{max-width:100%;display:block;border-radius:6px;border:1px solid var(--line)}
+  figure{margin:0 0 22px}
+  figcaption{color:var(--dim);font-size:13px;margin-top:8px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:720px){.grid2{grid-template-columns:1fr}}
+  pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow:auto;font-size:13px;line-height:1.6}
+  code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--dim);font-size:14px;margin:6px 0 18px}
+  .flow b{color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:500}
+  .flow i{color:var(--accent);font-style:normal}
+  footer{border-top:1px solid var(--line);color:var(--dim);font-size:13px;padding:24px;max-width:1080px;margin:0 auto}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <h1><small>PALETTE-FLAT-LINES</small>パレットで色を寄せ、平坦化し、輪郭を引き直す</h1>
+  <p class="lede">アニメ調の設定資料・参照絵を、<b>基準パレットへ色を寄せて</b>フラットな塗りにし、<b>線をベクターで引き直して</b>重ねる。
+  色数を落としても鮮やかさは残す（適応パレットは最大彩度 0.28→0.03 まで潰れる）。GPT 系の粒状ノイズは先に落とす。</p>
+  <nav>
+    <a href="https://github.com/amphibians-o/palette-flat-lines">GitHub</a>
+    <a href="#numbers">実測</a>
+    <a href="#how">手順</a>
+    <a href="#usage">使い方</a>
+    <a href="#credit">クレジット</a>
+  </nav>
+</header>
+
+<main>
+<section>
+  <figure>
+    <div class="grid2">
+      <div>
+        <img src="img/clean.jpg" alt="ノイズ除去しただけの色画像">
+        <figcaption>① ノイズ除去まで（塗りはまだ少しザラつく）</figcaption>
+      </div>
+      <div>
+        <img src="img/result.jpg" alt="パレットに寄せて線を引き直した仕上げ">
+        <figcaption>② パレットに寄せ、線を引き直して重ねた仕上げ</figcaption>
+      </div>
+    </div>
+  </figure>
+  <figure>
+    <img src="img/compare.jpg" alt="元 / 8色 / 12色 / 18色ロック の比較">
+    <figcaption>同じ絵で、色の作り方だけを変えた比較（元 / 適応8色 / 適応12色 / パレット・ロック18色）。適応パレットは紫と金が同じ色に寄る。</figcaption>
+  </figure>
+</section>
+
+<section id="numbers">
+  <h2>実測 <span>3840×2160 の設定資料 1 枚・CPU</span></h2>
+  <table>
+    <tr><th>段</th><th>結果</th></tr>
+    <tr><td>ノイズ除去（外部ツール）</td><td>平坦部の高周波std <b>0.28 → 0.00</b>、平坦部の色差 <b>ΔE 0.01</b></td></tr>
+    <tr><td>色の寄せ（18色ロック）</td><td>彩度 p99 <b>0.033 → 0.057</b>、最大彩度 <b>0.033 → 0.22</b>（元 0.28）</td></tr>
+    <tr><td>線の引き直し</td><td>線 2,390 本、途切れ <b>793 → 695</b>、線の最大勾配 <b>+41%</b>、再現 98.2% / 適合 99.7%</td></tr>
+    <tr><td>合成</td><td>画素変化 2.5〜4.2%、平坦部 <b>ΔE 0.00〜0.01</b>、エッジ幅（10-90%）は悪化しない</td></tr>
+  </table>
+  <p style="color:var(--dim);font-size:13px;margin-top:12px">※ 線のエッジ幅そのものは良くならない。上げているのは濃さ・局所コントラスト・途切れの少なさ。</p>
+</section>
+
+<section id="how">
+  <h2>手順 <span>順序が大事</span></h2>
+  <div class="flow">
+    <b>① ノイズ除去</b><i>→</i><b>② 線の引き直し</b><i>→</i><b>③ 統合</b><i>→</i><b>④ 色をパレットへ</b><i>→</i><b>⑤ 合成</b>
+  </div>
+  <p>①は GPT 画像の魚鱗状テクスチャを落とす外部ツール（MIT）。②③は決定的なトレーサ（MIT）。④⑤がこのリポジトリの本体で、
+  色を先に決めてから線を重ねる。逆にすると線が甘くなる。</p>
+  <figure>
+    <img src="img/palette.jpg" alt="パレットの見本（hex と占有率）">
+    <figcaption>出力されるパレット見本。hex・Lab・彩度・占有率が出るので、カラーガイドの値に固定することもできる。</figcaption>
+  </figure>
+</section>
+
+<section id="usage">
+  <h2>使い方</h2>
+<pre><code># パレット固定: 面積12色 + 彩度上位6色
+python scripts/palette_lock.py color.png -o pal --n 12 --vivid 6
+#   カラーガイドに合わせる:  --from guide.png
+#   指定色に固定する:      --hex "#ffffff,#141414,#c8a24a,#7b4bd6"
+
+# 線を重ねる（線はトレーサの出力を使い回す）
+python scripts/composite.py pal/color_pal.png job/clean/strokes_final.json \
+    -o finish --denoise none --flatten 0 --edge-sep 1.0 --line-sharp 1.5</code></pre>
+  <p style="color:var(--dim);font-size:13px">上流のトレーサは <code>PEN_TRACE_UPSTREAM</code>（既定 <code>./upstream</code>）で指定。手順の全体は README に。</p>
+</section>
+
+<section id="credit">
+  <h2>クレジット <span>この道具は単体では成立しません</span></h2>
+  <table>
+    <tr><th>上流</th><th>使っているもの</th><th>ライセンス</th></tr>
+    <tr><td>vlm-judged-pen-trace（nekomimianko）</td><td>決定的トレーサ v3・統合の適用・ベクター書き出し</td><td>MIT</td></tr>
+    <tr><td>gpt-anime-denoise（CXP-2024 / Bilibili hihihihi202）</td><td>GPT 画像のノイズ除去（手順①）</td><td>MIT</td></tr>
+    <tr><td>Real-ESRGAN（Xintao Wang）</td><td>①が使う超解像モデル</td><td>BSD-3</td></tr>
+    <tr><td>NumPy / SciPy / scikit-image / OpenCV / Pillow</td><td>画像処理の基盤</td><td>各 BSD 系</td></tr>
+  </table>
+  <p style="color:var(--dim);font-size:13px;margin-top:12px">上流のコードと重みは同梱していません。計測・実装は Hermes Agent（DeepSeek-V4.1-Flash-1017）。</p>
+</section>
+</main>
+
+<footer>
+  palette-flat-lines — MIT。 <a href="https://github.com/amphibians-o/palette-flat-lines">github.com/amphibians-o/palette-flat-lines</a>
+</footer>
+</body>
+</html>
